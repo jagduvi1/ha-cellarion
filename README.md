@@ -1,9 +1,11 @@
 # Cellarion for Home Assistant
 
+<!-- ha-marketplace:exclude-start -->
 [![HACS](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![Release](https://img.shields.io/github/v/release/jagduvi1/ha-cellarion)](https://github.com/jagduvi1/ha-cellarion/releases)
 [![Validate](https://github.com/jagduvi1/ha-cellarion/actions/workflows/validate.yml/badge.svg)](https://github.com/jagduvi1/ha-cellarion/actions/workflows/validate.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+<!-- ha-marketplace:exclude-end -->
 
 A Home Assistant custom integration for [Cellarion](https://cellarion.app) — the wine cellar management service. Track your collection, drink windows, and cellar value at **[cellarion.app](https://cellarion.app)**, and bring it all into your smart home. (Prefer to run your own? Cellarion can also be self-hosted — the integration works with both.)
 
@@ -31,23 +33,37 @@ Your wine data stays in your Cellarion account. This integration reads from the 
 - **Service health** — monitor your Cellarion instance status
 - **Notifications** — unread notification count
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
-### HACS (Recommended)
+### Marketplace or HACS (recommended)
 
-Cellarion is in the HACS default store.
+Cellarion is in the default catalog, so there is no repository to add.
 
-[![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jagduvi1&repository=ha-cellarion&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace or HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=jagduvi1&repository=ha-cellarion&category=integration)
+
+**Home Assistant 2026.11 or newer** has the store built in:
+
+1. Go to **Settings** > **Marketplace**
+2. Search for **Cellarion** and open it
+3. Click **Install** — the integration can be set up right away, without a
+   restart
+
+**Home Assistant 2025.2 to 2026.10**, with HACS installed:
 
 1. Open HACS in Home Assistant
 2. Search for **Cellarion** and open it
 3. Click **Download**
 4. Restart Home Assistant
 
+New versions show up as an update in Home Assistant, with the release
+notes; an update takes effect after a restart.
+
 ### Manual
 
 1. Copy the `custom_components/cellarion` folder into your Home Assistant `config/custom_components/` directory
 2. Restart Home Assistant
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
@@ -505,6 +521,7 @@ until you revoke it in Cellarion under **Settings → API tokens** — it is
 named *Home Assistant (…)*; the Home Assistant log says so when that
 happens.
 
+<!-- ha-marketplace:exclude-start -->
 ## Development
 
 A Docker-based Home Assistant test environment lives in [dev/](dev/):
@@ -534,6 +551,7 @@ core submission as well. `tools/export_core.py` generates the core layout
 bundled card and, for the minimal first pull request, minus the optional
 features; `quality_scale.yaml` documents the rules the integration claims.
 Changes are always made here and re-exported, never in the core copy.
+<!-- ha-marketplace:exclude-end -->
 
 ## License
 

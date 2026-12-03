@@ -149,6 +149,12 @@ transparency issue; tell me the message and I regenerate the file.
 - The integration ships in the next monthly Home Assistant release. The HACS
   version keeps working; users switch by uninstalling the HACS one, and their
   settings carry over.
+- Once that release is out, ask for this repository to be taken out of the
+  Marketplace catalog with a removal request in `hacs/integration`: the
+  catalog does not keep integrations that replace a core one, and an
+  installed copy would hide the core version from its users. File the
+  request before deleting or archiving anything: deleting a listed
+  repository without one can block future additions to the catalog.
 - Follow-up pull requests, one feature each: the consume action, push
   updates with the repair issue, diagnostics, then raising the quality-scale
   tier. Each is an export at a later stage from this repository.
