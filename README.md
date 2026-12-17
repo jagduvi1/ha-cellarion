@@ -299,7 +299,7 @@ editor.
 | `show_drink_window` | The drink-window bar and its legend |
 | `show_ready` | The **Ready to drink** list |
 | `show_soon` | The **Drink soon** list |
-| `show_images` | Label photos in the **Ready to drink** list |
+| `show_images` | Label photos in the **Ready to drink** and **Drink soon** lists |
 | `show_consume` | The one-tap consume buttons on listed bottles |
 
 ```yaml
@@ -481,11 +481,12 @@ an internal address (a Docker service name, for instance), set the card's
 - **Lists are capped.** The card shows the five bottles closest to leaving
   their window in each list and links into Cellarion for the rest; the
   `peak_bottles` and `urgent_bottles` attributes carry up to ten.
-- **Label photos need a signed-in fetch.** Each entry in `peak_bottles` has
-  an `image`: the address of the wine's label photo in Home Assistant, or
+- **Label photos need a signed-in fetch.** Each entry in `peak_bottles` and
+  `urgent_bottles` has an `image`: the address of the wine's label photo in Home Assistant, or
   empty when the wine has none. Home Assistant hands it to signed-in users
   only, so a plain `<img>` or a Markdown card can't show it; a custom card
-  can, with `hass.fetchWithAuth()`. `urgent_bottles` has no photos yet.
+  can, with `hass.fetchWithAuth()`. Photos in `urgent_bottles` need
+  Cellarion 1.342 or newer.
 - **Instant updates need a pass-through proxy.** Self-hosted setups whose
   reverse proxy buffers or compresses `/api/events/stream` fall back to
   polling.

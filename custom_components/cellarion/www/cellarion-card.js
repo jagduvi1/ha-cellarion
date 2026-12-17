@@ -448,12 +448,15 @@ class CellarionCard extends HTMLElement {
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
             </button>` : "";
 
-    // Photo boxes only when there is a photo to show; then on every row, so
-    // the names line up.
-    const photos = this._show("show_ready")
-      ? ready.map((b) => this._imageUrl(b)).filter(Boolean) : [];
+    // Photo boxes only in a list that has a photo to show; then on every
+    // row of it, so the names line up.
+    const photosOf = (list, name) => this._show(name)
+      ? list.map((b) => this._imageUrl(b)).filter(Boolean) : [];
+    const readyPhotos = photosOf(ready, "show_ready");
+    const urgentPhotos = photosOf(urgent, "show_soon");
+    const photos = [...new Set([...readyPhotos, ...urgentPhotos])];
     this._keepImages(photos);
-    const photoBox = (url) => photos.length
+    const photoBox = (url, boxed) => boxed
       ? `<span class="photo" aria-hidden="true"${url ? ` data-photo="${esc(url)}"` : ""}>${this._photoHtml(url)}</span>`
       : this._photoHtml(null);
 
@@ -462,7 +465,7 @@ class CellarionCard extends HTMLElement {
       <div class="urgent">
         ${ready.map((b) => `
           <div class="bottle">
-            ${photoBox(this._imageUrl(b))}
+            ${photoBox(this._imageUrl(b), readyPhotos.length > 0)}
             <span class="bname">${esc(b.name)}</span>
             <span class="vintage">${esc(b.vintage)}</span>
             ${b.drink_to ? `<span class="vintage">until ${esc(b.drink_to)}</span>` : ""}
@@ -480,7 +483,7 @@ class CellarionCard extends HTMLElement {
       <div class="urgent">
         ${urgent.map((b) => `
           <div class="bottle">
-            <ha-icon icon="mdi:bottle-wine" aria-hidden="true"></ha-icon>
+            ${photoBox(this._imageUrl(b), urgentPhotos.length > 0)}
             <span class="bname">${esc(b.name)}</span>
             <span class="vintage">${esc(b.vintage)}</span>
             <span class="status" style="${statusStyle(b.status)}">${esc(b.status)}</span>

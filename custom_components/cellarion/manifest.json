@@ -13,5 +13,5 @@
   "loggers": ["custom_components.cellarion", "pycellarion"],
   "quality_scale": "platinum",
   "requirements": ["pycellarion==0.2.1"],
-  "version": "1.15.0"
+  "version": "1.16.0"
 }

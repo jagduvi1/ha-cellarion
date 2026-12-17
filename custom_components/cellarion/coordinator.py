@@ -88,6 +88,13 @@ def _add_label_images(
         bottle["image"] = label_image_url(entry_id, sources.get(bottle["id"]))
 
 
+def _add_ladder_images(ladder: list[Any], entry_id: str) -> None:
+    """Swap each urgency-ladder thumbnail for its URL on the image view."""
+    for item in ladder:
+        if isinstance(item, dict):
+            item["image"] = label_image_url(entry_id, item.get("image"))
+
+
 # @endfeature
 
 
@@ -164,6 +171,10 @@ class CellarionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Every section is normalised so a null or missing block from the
         # server degrades to "no data" instead of failing the state write.
         stats = _as_dict(stats_data.get("stats"))
+        urgency_ladder = _as_list(stats.get("urgencyLadder"))
+        # @feature frontend
+        _add_ladder_images(urgency_ladder, self.config_entry.entry_id)
+        # @endfeature
 
         return {
             "overview": _as_dict(stats.get("overview")),
@@ -173,7 +184,7 @@ class CellarionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "by_type": _as_dict(stats.get("byType")),
             "by_country": _as_list(stats.get("byCountry")),
             "top_producers": _as_list(stats.get("topProducers")),
-            "urgency_ladder": _as_list(stats.get("urgencyLadder")),
+            "urgency_ladder": urgency_ladder,
             "cellars": _as_list(cellars_data.get("cellars")),
             "cellar_count": cellars_data.get("count") or 0,
             "notifications": _as_list(notifications_data.get("notifications")),
