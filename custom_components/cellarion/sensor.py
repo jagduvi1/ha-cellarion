@@ -122,6 +122,7 @@ SENSOR_DESCRIPTIONS: tuple[CellarionSensorDescription, ...] = (
                     # cellarion.consume_bottle service in automations
                     "id": b.get("id"),
                     "name": b.get("name"),
+                    "producer": b.get("producer"),
                     "vintage": b.get("vintage"),
                     "status": b.get("status"),
                 }

@@ -79,6 +79,7 @@ STATS_PAYLOAD = {
             {
                 "id": "URGENT1",
                 "name": "Old Barolo",
+                "producer": "P0",
                 "vintage": 2005,
                 "status": "declining",
             }
@@ -103,7 +104,11 @@ PEAK_PAYLOAD = {
                 "vintage": 2018,
                 "drinkFrom": 2022,
                 "drinkTo": 2027,
-                "wineDefinition": {"name": "Soon Wine", "producer": "P2"},
+                "wineDefinition": {
+                    "name": "Soon Wine",
+                    "producer": "P2",
+                    "image": "/api/uploads/processed/photo-soon.png",
+                },
             },
         ],
     }

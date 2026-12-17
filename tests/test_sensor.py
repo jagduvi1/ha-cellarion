@@ -4,8 +4,14 @@ from __future__ import annotations
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+import pytest
 
 from custom_components.cellarion.coordinator import _health_state, _parse_peak_bottles
+
+# @feature frontend
+from custom_components.cellarion.frontend import label_image_url
+
+# @endfeature
 from custom_components.cellarion.sensor import SENSOR_DESCRIPTIONS
 
 from .conftest import mock_cellarion_api
@@ -59,9 +65,50 @@ async def test_urgent_bottles_attribute(hass: HomeAssistant, aioclient_mock, tok
     assert declining.attributes["urgent_bottles"][0] == {
         "id": "URGENT1",
         "name": "Old Barolo",
+        "producer": "P0",
         "vintage": 2005,
         "status": "declining",
     }
+
+
+# @feature frontend
+async def test_peak_bottles_carry_the_label_photo(
+    hass: HomeAssistant, aioclient_mock, token_entry
+) -> None:
+    """A bottle's photo is the integration's own image URL, or None."""
+    await _setup(hass, aioclient_mock, token_entry)
+
+    bottles = hass.states.get("sensor.cellarion_bottles_at_peak").attributes["peak_bottles"]
+    assert [b["image"] for b in bottles] == [
+        f"/api/cellarion/image/{token_entry.entry_id}/processed/photo-soon.png.webp",
+        None,
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        None,
+        "",
+        7,
+        {"url": "/api/uploads/processed/a.png"},
+        "data:image/png;base64,AAAA",
+        "https://registry.example/api/uploads/processed/a.png",
+        "//evil.example/api/uploads/processed/a.png",
+        "@evil.example/api/uploads/processed/a.png",
+        "/api/uploads/receipts/a.png",
+        "/api/uploads/processed/../receipts/a.png",
+        "/api/uploads/processed/a.svg",
+        "/api/uploads/processed/a.png?x=1",
+        "/api/uploads/processed/a.png\n",
+    ],
+)
+def test_label_image_url_refuses_everything_else(source: object) -> None:
+    """Only a photo on the instance's own uploads mount becomes a URL."""
+    assert label_image_url("ENTRY", source) is None
+
+
+# @endfeature
 
 
 async def test_secondary_sensors_disabled_by_default(

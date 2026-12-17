@@ -78,8 +78,15 @@ const TOGGLES = [
   { name: "show_drink_window", label: "Drink window bar" },
   { name: "show_ready", label: "“Ready to drink” list" },
   { name: "show_soon", label: "“Drink soon” list" },
+  { name: "show_images", label: "Label photos" },
   { name: "show_consume", label: "Consume buttons" },
 ];
+
+// The only photo URLs the card loads: the integration's own image view. The
+// value comes from a state attribute and is fetched with the user's Home
+// Assistant token, and fetchWithAuth() just appends it to HA's address, so
+// "@other.host/x" would hand that token to another host. Never loosen this.
+const IMAGE_RE = /^\/api\/cellarion\/image\/[A-Za-z0-9_-]+\/(?:processed|originals)\/[A-Za-z0-9_-]+\.(?:png|jpe?g|webp)\.webp$/;
 
 // Only an explicit false hides a piece; anything else (including a config
 // written before these options existed) shows it.
@@ -125,6 +132,25 @@ function resolveEntities(hass, entryId) {
 }
 
 class CellarionCard extends HTMLElement {
+  constructor() {
+    super();
+    // Label photos on the card: URL → { src }, where src is an object URL, or
+    // null while it loads and after it failed (the bottle icon then stays
+    // until the card is reopened).
+    this._images = new Map();
+    this._connected = false;
+  }
+
+  connectedCallback() {
+    this._connected = true;
+    this._render();
+  }
+
+  disconnectedCallback() {
+    this._connected = false;
+    this._keepImages([]);
+  }
+
   static getStubConfig() {
     return { title: "Wine Cellar" };
   }
@@ -286,6 +312,50 @@ class CellarionCard extends HTMLElement {
     }
   }
 
+  _imageUrl(bottle) {
+    const url = bottle.image;
+    return this._show("show_images") && typeof url === "string" && IMAGE_RE.test(url)
+      ? url : null;
+  }
+
+  // Forget every photo not in `urls`; an object URL holds its image in
+  // memory until it is revoked.
+  _keepImages(urls) {
+    for (const [url, photo] of this._images) {
+      if (urls.includes(url)) continue;
+      if (photo.src) URL.revokeObjectURL(photo.src);
+      this._images.delete(url);
+    }
+  }
+
+  // An <img> can't send Home Assistant's login, so the card fetches the
+  // photo itself and shows it from memory.
+  async _loadImage(url) {
+    if (!this._connected || this._images.has(url)
+        || typeof this._hass.fetchWithAuth !== "function") return;
+    const photo = { src: null };
+    this._images.set(url, photo);
+    try {
+      const res = await this._hass.fetchWithAuth(url);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      // Dropped meanwhile (and maybe asked for anew): nothing would revoke it
+      if (this._images.get(url) !== photo) return;
+      photo.src = URL.createObjectURL(blob);
+    } catch (e) {
+      return;
+    }
+    this.shadowRoot.querySelectorAll("[data-photo]").forEach((el) => {
+      if (el.dataset.photo === url) el.innerHTML = this._photoHtml(url);
+    });
+  }
+
+  _photoHtml(url) {
+    const src = url && this._images.get(url)?.src;
+    return src ? `<img src="${esc(src)}" alt="">`
+      : `<ha-icon icon="mdi:bottle-wine" aria-hidden="true"></ha-icon>`;
+  }
+
   _render() {
     if (!this._hass || !this._config) return;
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
@@ -378,12 +448,21 @@ class CellarionCard extends HTMLElement {
               <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
             </button>` : "";
 
+    // Photo boxes only when there is a photo to show; then on every row, so
+    // the names line up.
+    const photos = this._show("show_ready")
+      ? ready.map((b) => this._imageUrl(b)).filter(Boolean) : [];
+    this._keepImages(photos);
+    const photoBox = (url) => photos.length
+      ? `<span class="photo" aria-hidden="true"${url ? ` data-photo="${esc(url)}"` : ""}>${this._photoHtml(url)}</span>`
+      : this._photoHtml(null);
+
     const readyHtml = this._show("show_ready") && ready.length ? `
       <div class="section-label">Ready to drink</div>
       <div class="urgent">
         ${ready.map((b) => `
           <div class="bottle">
-            <ha-icon icon="mdi:bottle-wine" aria-hidden="true"></ha-icon>
+            ${photoBox(this._imageUrl(b))}
             <span class="bname">${esc(b.name)}</span>
             <span class="vintage">${esc(b.vintage)}</span>
             ${b.drink_to ? `<span class="vintage">until ${esc(b.drink_to)}</span>` : ""}
@@ -489,6 +568,10 @@ class CellarionCard extends HTMLElement {
         .urgent { display:flex; flex-direction:column; gap:6px; }
         .bottle { display:flex; align-items:center; gap:8px; font-size:0.92em; }
         .bottle ha-icon { --mdc-icon-size:18px; color:var(--secondary-text-color); flex:none; }
+        .photo { flex:none; width:30px; height:42px; border-radius:4px; overflow:hidden;
+                 display:flex; align-items:center; justify-content:center;
+                 background:var(--secondary-background-color, rgba(127,127,127,.08)); }
+        .photo img { width:100%; height:100%; object-fit:cover; display:block; }
         .bname { color:var(--primary-text-color); overflow:hidden; text-overflow:ellipsis;
                  white-space:nowrap; flex:1; min-width:0; }
         .vintage { color:var(--secondary-text-color); flex:none; }
@@ -560,6 +643,7 @@ class CellarionCard extends HTMLElement {
       });
     });
     if (focusKey) this.shadowRoot.querySelector(focusKey)?.focus?.();
+    photos.forEach((url) => this._loadImage(url));
   }
 }
 

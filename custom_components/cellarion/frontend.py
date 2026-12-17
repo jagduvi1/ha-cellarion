@@ -3,7 +3,7 @@
 HACS-only: a core integration cannot ship frontend code, so the core export
 (tools/export_core.py) drops this module together with the www/ folder.
 
-Also home of the label-image proxy the inventory card uses. Cellarion serves
+Also home of the label-image proxy both cards use. Cellarion serves
 its photos same-origin only (Cross-Origin-Resource-Policy), so the browser
 cannot show them on Home Assistant's origin; Home Assistant fetches the
 thumbnail server-side and hands it to signed-in users only.
@@ -14,6 +14,8 @@ from __future__ import annotations
 from collections import OrderedDict
 import logging
 from pathlib import Path
+import re
+from typing import Any
 
 from aiohttp import web
 from homeassistant.components.http import StaticPathConfig
@@ -40,11 +42,30 @@ IMAGE_CACHE_BYTES = 16 * 1024 * 1024
 # the response is served on Home Assistant's own origin.
 IMAGE_TYPES = {"image/webp", "image/jpeg", "image/png"}
 
+IMAGE_URL_BASE = "/api/cellarion/image"
+# A wine photo on the instance's own uploads mount, the only kind that has a
+# thumbnail (at /api/uploads/thumbs/<kind>/<file>.webp). Use fullmatch().
+SOURCE_IMAGE_RE = re.compile(
+    r"/api/uploads/(processed|originals)/([A-Za-z0-9_-]+\.(?:png|jpe?g|webp))"
+)
+
+
+def label_image_url(entry_id: str, source: Any) -> str | None:
+    """Return the proxy URL for a wine's photo, or None when it has none.
+
+    The server's value can also be an inline data: URI or a URL on another
+    host. Neither may reach a state attribute: the first is too large, and a
+    card fetches what it finds there with the user's Home Assistant token.
+    """
+    if not isinstance(source, str) or not (m := SOURCE_IMAGE_RE.fullmatch(source)):
+        return None
+    return f"{IMAGE_URL_BASE}/{entry_id}/{m[1]}/{m[2]}.webp"
+
 
 class CellarionImageView(HomeAssistantView):
     """GET /api/cellarion/image/<entry_id>/<processed|originals>/<file>."""
 
-    url = "/api/cellarion/image/{entry_id}/{kind}/{filename}"
+    url = IMAGE_URL_BASE + "/{entry_id}/{kind}/{filename}"
     name = "api:cellarion:image"
     requires_auth = True
 

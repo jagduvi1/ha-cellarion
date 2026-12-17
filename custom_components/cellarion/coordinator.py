@@ -22,6 +22,11 @@ from pycellarion import (
 
 from .const import DOMAIN
 
+# @feature frontend
+from .frontend import label_image_url
+
+# @endfeature
+
 _LOGGER = logging.getLogger(__name__)
 
 # The service-status sensor is an enum; anything the health endpoint says
@@ -69,6 +74,23 @@ def _parse_peak_bottles(peak_data: dict[str, Any]) -> list[dict[str, Any]]:
     )
 
 
+# @feature frontend
+def _add_label_images(
+    bottles: list[dict[str, Any]], peak_data: dict[str, Any], entry_id: str
+) -> None:
+    """Give each parsed bottle the URL of its label photo (None without one)."""
+    sources = {
+        b.get("_id"): _as_dict(b.get("wineDefinition")).get("image")
+        for b in _as_list(_as_dict(peak_data.get("bottles")).get("items"))
+        if isinstance(b, dict)
+    }
+    for bottle in bottles:
+        bottle["image"] = label_image_url(entry_id, sources.get(bottle["id"]))
+
+
+# @endfeature
+
+
 class CellarionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinator that polls the Cellarion API."""
 
@@ -107,6 +129,9 @@ class CellarionCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             try:
                 peak_data = await self.client.get_peak_bottles()
                 peak_bottles = _parse_peak_bottles(peak_data)
+                # @feature frontend
+                _add_label_images(peak_bottles, peak_data, self.config_entry.entry_id)
+                # @endfeature
             except CellarionApiError as err:
                 _LOGGER.debug("Peak bottles unavailable: %s", err)
                 peak_bottles = []
