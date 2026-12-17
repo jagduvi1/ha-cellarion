@@ -17,7 +17,6 @@ from homeassistant.config_entries import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.typing import UNDEFINED
 from pycellarion import (
     CellarionApiError,
     CellarionAuthError,
@@ -343,11 +342,18 @@ class CellarionConfigFlow(ConfigFlow, domain=DOMAIN):
             other = self.hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id)
             if other and other.entry_id != entry.entry_id:
                 return self.async_abort(reason="already_configured")
+        # Only pass what changed: leaving a keyword out keeps the entry's
+        # current value, without importing HA's sentinel (whose name differs
+        # between the HA versions we support).
+        changes: dict[str, Any] = {}
+        if unique_id:
+            changes["unique_id"] = unique_id
+        if title:
+            changes["title"] = title
         return self.async_update_reload_and_abort(
             entry,
             data={k: v for k, v in data.items() if v is not None},
-            unique_id=unique_id or UNDEFINED,
-            title=title or UNDEFINED,
+            **changes,
         )
 
     @staticmethod
