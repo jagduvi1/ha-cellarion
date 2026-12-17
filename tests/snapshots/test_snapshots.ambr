@@ -53,6 +53,7 @@
         dict({
           'drink_to': 2027,
           'id': 'PEAK-SOON',
+          'image': '/api/cellarion/image/cellarion-test-entry/processed/photo-soon.png.webp',
           'name': 'Soon Wine',
           'producer': 'P2',
           'vintage': 2018,
@@ -60,6 +61,7 @@
         dict({
           'drink_to': 2032,
           'id': 'PEAK-LATER',
+          'image': None,
           'name': 'Later Wine',
           'producer': 'P1',
           'vintage': 2019,
@@ -100,6 +102,7 @@
         dict({
           'id': 'URGENT1',
           'name': 'Old Barolo',
+          'producer': 'P0',
           'status': 'declining',
           'vintage': 2005,
         }),

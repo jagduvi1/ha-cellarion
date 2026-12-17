@@ -95,6 +95,7 @@ class FakeShadowRoot {
   }
   querySelectorAll(sel) {
     const all = this._all();
+    if (sel === "[data-photo]") return all.filter((n) => "data-photo" in n.attributes);
     if (sel === "[data-entity]") return all.filter((n) => "data-entity" in n.attributes);
     if (sel === "button.consume") return all.filter((n) => n.attributes.tag === "button" && n.classList.contains("consume"));
     throw new Error("unsupported selector in stub: " + sel);
@@ -300,7 +301,7 @@ test("the editor writes back only the pieces turned off", () => {
   assert.equal(config.show_value, false);
   assert.equal(config.title, "Wine Cellar");
   for (const key of ["show_health", "show_bottles", "show_wines",
-    "show_drink_window", "show_ready", "show_soon", "show_consume"]) {
+    "show_drink_window", "show_ready", "show_soon", "show_images", "show_consume"]) {
     assert.ok(!(key in config), `${key} should be pruned when left on`);
   }
 });
@@ -629,4 +630,132 @@ test("javascript: links never become the title link", () => {
   const html = render({ url: "javascript:alert(1)" });
   assert.ok(!html.includes("javascript:"));
   assert.match(html, /<div class="title">Wine Cellar<\/div>/);
+});
+
+// ── Label photos ──────────────────────────────────────────────────────
+
+const PHOTO = "/api/cellarion/image/01ENTRY/processed/a1-b2.png.webp";
+const flush = async () => { for (let i = 0; i < 5; i++) await tick(); };
+
+/** A card on the page whose ready list is `bottles`; records every fetch. */
+function photoCard(bottles, { config = {}, respond } = {}) {
+  const hass = fakeHass({
+    "sensor.cellarion_bottles_at_peak": state(bottles.length, { peak_bottles: bottles }),
+  });
+  hass.fetches = [];
+  hass.fetchWithAuth = function (url) {
+    this.fetches.push(url);
+    return respond ? respond(url) : Promise.resolve({ ok: true, blob: async () => ({ url }) });
+  };
+  const card = new CellarionCard();
+  card.setConfig({ type: "custom:cellarion-card", ...config });
+  card.hass = hass;
+  return { card, hass };
+}
+
+/** Count object URLs, so a leak shows up as one never revoked. */
+function trackObjectUrls(t) {
+  const live = new Set();
+  const { createObjectURL, revokeObjectURL } = URL;
+  let n = 0;
+  URL.createObjectURL = () => { const u = `blob:${++n}`; live.add(u); return u; };
+  URL.revokeObjectURL = (u) => live.delete(u);
+  t.after(() => Object.assign(URL, { createObjectURL, revokeObjectURL }));
+  return live;
+}
+
+test("a ready bottle's photo is fetched once with the login and shown", async (t) => {
+  const live = trackObjectUrls(t);
+  const { card, hass } = photoCard([
+    { id: "b1", name: "With", vintage: 2015, image: PHOTO },
+    { id: "b2", name: "Without", vintage: 2016, image: null },
+  ]);
+  assert.deepEqual(hass.fetches, []);  // not on the page yet
+  card.connectedCallback();
+  await flush();
+  card._render();
+  await flush();
+  assert.deepEqual(hass.fetches, [PHOTO]);
+  assert.match(card.shadowRoot.innerHTML, /<img src="blob:1" alt="">/);
+  assert.equal(card.shadowRoot.innerHTML.match(/class="photo"/g).length, 2);
+  card.disconnectedCallback();
+  assert.equal(live.size, 0);
+});
+
+test("only the integration's own image URLs are ever fetched", async () => {
+  const bad = [
+    "@evil.example/x.png.webp",
+    ".evil.example/api/cellarion/image/e/processed/a.png.webp",
+    "https://evil.example/api/cellarion/image/e/processed/a.png.webp",
+    "//evil.example/a.png.webp",
+    "/api/config",
+    "/api/cellarion/image/e/processed/../../../config",
+    "/api/cellarion/image/e/processed/a.png.webp?x=1",
+    "/api/cellarion/image/e/processed/a.png.webp\n",
+    "/api/cellarion/image/e/processed/a.svg.webp",
+    "/api/cellarion/image/e/receipts/a.png.webp",
+    "data:image/png;base64,AAAA",
+    'x" onerror="alert(1)',
+    { toString: () => PHOTO },
+    [PHOTO],
+  ];
+  for (const image of bad) {
+    const { card, hass } = photoCard([{ id: "b1", name: "Odd", vintage: 2015, image }]);
+    card.connectedCallback();
+    await flush();
+    assert.deepEqual(hass.fetches, [], String(image));
+    assert.ok(!card.shadowRoot.innerHTML.includes("data-photo"), String(image));
+    assert.ok(!card.shadowRoot.innerHTML.includes("<img"), String(image));
+  }
+});
+
+test("show_images: false loads no photo and keeps the icon", async () => {
+  const { card, hass } = photoCard(
+    [{ id: "b1", name: "With", vintage: 2015, image: PHOTO }], { config: { show_images: false } });
+  card.connectedCallback();
+  await flush();
+  assert.deepEqual(hass.fetches, []);
+  assert.ok(!card.shadowRoot.innerHTML.includes('class="photo"'));
+  assert.ok(card.shadowRoot.innerHTML.includes("mdi:bottle-wine"));
+});
+
+test("a photo that fails to load keeps the icon and is not asked for again", async () => {
+  for (const respond of [
+    () => Promise.resolve({ ok: false, status: 502 }),
+    () => Promise.reject(new Error("offline")),
+  ]) {
+    const { card, hass } = photoCard([{ id: "b1", name: "With", vintage: 2015, image: PHOTO }], { respond });
+    card.connectedCallback();
+    await flush();
+    card._render();
+    await flush();
+    assert.equal(hass.fetches.length, 1);
+    assert.ok(!card.shadowRoot.innerHTML.includes("<img"));
+  }
+});
+
+test("photos are released when the bottle or the card goes away", async (t) => {
+  const live = trackObjectUrls(t);
+  const { card, hass } = photoCard([{ id: "b1", name: "With", vintage: 2015, image: PHOTO }]);
+  card.connectedCallback();
+  await flush();
+  assert.equal(live.size, 1);
+  hass.states["sensor.cellarion_bottles_at_peak"] = state(0, { peak_bottles: [] });
+  card._render();
+  assert.equal(live.size, 0);
+
+  // Taken off the page while the photo is still loading: nothing is kept.
+  // Back on it before the first answer came: only the new load counts.
+  const pending = [];
+  const slow = photoCard([{ id: "b1", name: "With", vintage: 2015, image: PHOTO }],
+    { respond: () => new Promise((r) => { pending.push(r); }) });
+  slow.card.connectedCallback();
+  slow.card.disconnectedCallback();
+  slow.card.connectedCallback();
+  assert.equal(pending.length, 2);
+  for (const answer of pending) answer({ ok: true, blob: async () => ({}) });
+  await flush();
+  assert.equal(live.size, 1);
+  slow.card.disconnectedCallback();
+  assert.equal(live.size, 0);
 });

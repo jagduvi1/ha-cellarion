@@ -32,6 +32,7 @@ DATA_TO_REDACT = {
     "userColors",
     "_id",
     "id",
+    "image",  # names the config entry and the photo
 }
 
 
