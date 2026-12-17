@@ -68,6 +68,9 @@ async def test_urgent_bottles_attribute(hass: HomeAssistant, aioclient_mock, tok
         "producer": "P0",
         "vintage": 2005,
         "status": "declining",
+        # @feature frontend
+        "image": f"/api/cellarion/image/{token_entry.entry_id}/originals/photo-urgent.jpg.webp",
+        # @endfeature
     }
 
 
@@ -83,6 +86,13 @@ async def test_peak_bottles_carry_the_label_photo(
         f"/api/cellarion/image/{token_entry.entry_id}/processed/photo-soon.png.webp",
         None,
     ]
+
+
+def test_label_image_url_takes_a_photo_or_its_thumbnail() -> None:
+    """Both forms the server sends name the same thumbnail on the image view."""
+    want = "/api/cellarion/image/E/processed/a-1.png.webp"
+    assert label_image_url("E", "/api/uploads/processed/a-1.png") == want
+    assert label_image_url("E", "/api/uploads/thumbs/processed/a-1.png.webp") == want
 
 
 @pytest.mark.parametrize(
@@ -101,6 +111,12 @@ async def test_peak_bottles_carry_the_label_photo(
         "/api/uploads/processed/a.svg",
         "/api/uploads/processed/a.png?x=1",
         "/api/uploads/processed/a.png\n",
+        "/api/uploads/thumbs/processed/a.png",
+        "/api/uploads/thumbs/processed/a.svg.webp",
+        "/api/uploads/thumbs/receipts/a.png.webp",
+        "/api/uploads/thumbs/processed/a.png.webp\n",
+        "https://elsewhere.example/api/uploads/thumbs/processed/a.png.webp",
+        "/api/uploads/thumbs/processed/../../processed/a.png.webp",
     ],
 )
 def test_label_image_url_refuses_everything_else(source: object) -> None:

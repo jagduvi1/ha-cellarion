@@ -82,6 +82,7 @@ STATS_PAYLOAD = {
                 "producer": "P0",
                 "vintage": 2005,
                 "status": "declining",
+                "image": "/api/uploads/thumbs/originals/photo-urgent.jpg.webp",
             }
         ],
     }

@@ -38,6 +38,7 @@ async def test_diagnostics_redact_secrets_and_identities(
     assert "CELLAR-1" not in dump
     assert "PEAK-SOON" not in dump  # bottle ids are records too
     assert "photo-soon" not in dump
+    assert "photo-urgent" not in dump
     assert token_entry.entry_id not in dump
     assert "auth_method" not in diag["entry"]
     # Harmless statistics stay readable

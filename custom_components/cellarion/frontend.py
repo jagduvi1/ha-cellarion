@@ -44,9 +44,12 @@ IMAGE_TYPES = {"image/webp", "image/jpeg", "image/png"}
 
 IMAGE_URL_BASE = "/api/cellarion/image"
 # A wine photo on the instance's own uploads mount, the only kind that has a
-# thumbnail (at /api/uploads/thumbs/<kind>/<file>.webp). Use fullmatch().
+# thumbnail (at /api/uploads/thumbs/<kind>/<file>.webp), given as the photo
+# itself (the bottle list) or as that thumbnail (the stats' urgency ladder,
+# Cellarion 1.342+). Use fullmatch().
 SOURCE_IMAGE_RE = re.compile(
-    r"/api/uploads/(processed|originals)/([A-Za-z0-9_-]+\.(?:png|jpe?g|webp))"
+    r"/api/uploads/(?:thumbs/(processed|originals)/([A-Za-z0-9_-]+\.(?:png|jpe?g|webp))\.webp"
+    r"|(processed|originals)/([A-Za-z0-9_-]+\.(?:png|jpe?g|webp)))"
 )
 
 
@@ -59,7 +62,8 @@ def label_image_url(entry_id: str, source: Any) -> str | None:
     """
     if not isinstance(source, str) or not (m := SOURCE_IMAGE_RE.fullmatch(source)):
         return None
-    return f"{IMAGE_URL_BASE}/{entry_id}/{m[1]}/{m[2]}.webp"
+    kind, name = (m[1], m[2]) if m[1] else (m[3], m[4])
+    return f"{IMAGE_URL_BASE}/{entry_id}/{kind}/{name}.webp"
 
 
 class CellarionImageView(HomeAssistantView):

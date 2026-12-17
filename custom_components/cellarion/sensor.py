@@ -125,6 +125,9 @@ SENSOR_DESCRIPTIONS: tuple[CellarionSensorDescription, ...] = (
                     "producer": b.get("producer"),
                     "vintage": b.get("vintage"),
                     "status": b.get("status"),
+                    # @feature frontend
+                    "image": b.get("image"),
+                    # @endfeature
                 }
                 for b in d.get("urgency_ladder", [])[:10]
             ]

@@ -759,3 +759,27 @@ test("photos are released when the bottle or the card goes away", async (t) => {
   slow.card.disconnectedCallback();
   assert.equal(live.size, 0);
 });
+
+test("Drink soon shows its photos too, boxed only in a list that has one", async () => {
+  const URGENT = "/api/cellarion/image/01ENTRY/originals/c3.jpg.webp";
+  const { card, hass } = photoCard([{ id: "b1", name: "Ready", vintage: 2015, image: null }]);
+  hass.states["sensor.cellarion_bottles_declining"] = state(1, {
+    urgent_bottles: [{ id: "b2", name: "Soon", vintage: 2005, status: "late", image: URGENT }],
+  });
+  card.hass = { ...hass };
+  card.connectedCallback();
+  await flush();
+  assert.deepEqual(hass.fetches, [URGENT]);
+  const html = card.shadowRoot.innerHTML;
+  assert.equal(html.match(/class="photo"/g).length, 1);
+  assert.ok(html.includes(`data-photo="${URGENT}"`));
+
+  const off = photoCard([], { config: { show_soon: false } });
+  off.hass.states["sensor.cellarion_bottles_declining"] = state(1, {
+    urgent_bottles: [{ id: "b2", name: "Soon", vintage: 2005, status: "late", image: URGENT }],
+  });
+  off.card.hass = { ...off.hass };
+  off.card.connectedCallback();
+  await flush();
+  assert.deepEqual(off.hass.fetches, []);
+});

@@ -101,6 +101,7 @@
       'urgent_bottles': list([
         dict({
           'id': 'URGENT1',
+          'image': '/api/cellarion/image/cellarion-test-entry/originals/photo-urgent.jpg.webp',
           'name': 'Old Barolo',
           'producer': 'P0',
           'status': 'declining',
